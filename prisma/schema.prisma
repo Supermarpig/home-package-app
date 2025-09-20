@@ -1,0 +1,197 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+generator client {
+  provider = "prisma-client-js"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// 戶別（Unit）- 同一地址或門牌/房號的集合識別
+model Unit {
+  id        String   @id @default(cuid())
+  unitCode  String   @unique // 唯一識別碼，例：A棟-12F-3
+  address   String   // 完整地址
+  building  String?  // 棟別
+  floor     String?  // 樓層
+  room      String?  // 房號
+  isActive  Boolean  @default(true)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  // 關聯
+  residents Resident[]
+  parcels   Parcel[]
+
+  @@map("units")
+}
+
+// 住戶（Resident）- 屬於某 Unit 的個體
+model Resident {
+  id          String   @id @default(cuid())
+  unitId      String
+  displayName String   // 顯示名稱
+  surname     String   // 姓氏
+  phoneLast4  String?  // 手機後四碼
+  email       String?  // 電子郵件
+  lineUserId  String?  // LINE 使用者 ID
+  isActive    Boolean  @default(true)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  // 關聯
+  unit        Unit     @relation(fields: [unitId], references: [id], onDelete: Cascade)
+  parcels     Parcel[]
+  preferences ResidentPreference[]
+
+  @@map("residents")
+}
+
+// 包裹（Parcel）- 一筆收件紀錄
+model Parcel {
+  id             String            @id @default(cuid())
+  unitId         String            // 必填：所屬戶別
+  residentId     String?           // 選填：特定住戶
+  arrivedAt      DateTime          @default(now())
+  carrier        String?           // 承運商
+  trackingNumbers String[]         // 追蹤號碼陣列
+  quantity       Int               @default(1)
+  status         ParcelStatus      @default(ARRIVED)
+  recipientHint  String?           // 收件人提示（姓氏/後四碼/備註）
+  notes          String?           // 備註
+  createdAt      DateTime          @default(now())
+  updatedAt      DateTime          @updatedAt
+
+  // 關聯
+  unit           Unit              @relation(fields: [unitId], references: [id], onDelete: Cascade)
+  resident       Resident?         @relation(fields: [residentId], references: [id], onDelete: SetNull)
+  events         ParcelEvent[]
+  returns        Return[]
+
+  @@map("parcels")
+}
+
+// 包裹狀態
+enum ParcelStatus {
+  ARRIVED              // 已到貨
+  NOTIFIED             // 已通知
+  SIGNED               // 已簽收
+  RETURN_REQUESTED     // 申請退貨
+  RETURNED             // 已退貨
+}
+
+// 包裹事件流（ParcelEvent）- 紀錄所有狀態轉移與行為
+model ParcelEvent {
+  id        String      @id @default(cuid())
+  parcelId  String
+  type      EventType   // 事件類型
+  actorId   String?     // 操作者 ID
+  payload   Json?       // 事件資料
+  createdAt DateTime    @default(now())
+
+  // 關聯
+  parcel    Parcel      @relation(fields: [parcelId], references: [id], onDelete: Cascade)
+
+  @@map("parcel_events")
+}
+
+// 事件類型
+enum EventType {
+  ARRIVED
+  NOTIFIED
+  SIGNED
+  RETURN_REQUESTED
+  RETURNED
+  INTAKE_REVIEW_REQUIRED
+}
+
+// 退貨（Return）
+model Return {
+  id             String    @id @default(cuid())
+  parcelId       String
+  reason         String    // 退貨原因
+  carrier        String?   // 承運商
+  returnTracking String?   // 退貨追蹤號
+  createdBy      String    // 建立者
+  createdAt      DateTime  @default(now())
+  closedAt       DateTime? // 結案時間
+
+  // 關聯
+  parcel         Parcel    @relation(fields: [parcelId], references: [id], onDelete: Cascade)
+
+  @@map("returns")
+}
+
+// 公告（Announcement）
+model Announcement {
+  id        String    @id @default(cuid())
+  content   String    // 公告內容
+  pinned    Boolean   @default(false) // 是否置頂
+  createdBy String    // 建立者
+  createdAt DateTime  @default(now())
+  expiresAt DateTime? // 過期時間
+
+  @@map("announcements")
+}
+
+// 住戶偏好設定
+model ResidentPreference {
+  id         String   @id @default(cuid())
+  residentId String
+  channel    String   // 通知渠道
+  enabled    Boolean  @default(true) // 是否啟用
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  // 關聯
+  resident   Resident @relation(fields: [residentId], references: [id], onDelete: Cascade)
+
+  @@map("resident_preferences")
+}
+
+// 通知端點
+model NotificationEndpoint {
+  id        String   @id @default(cuid())
+  residentId String? // 住戶 ID
+  unitId    String?  // 戶別 ID
+  groupId   String?  // 群組 ID
+  channel   String   // 渠道類型
+  address   String   // 地址（email 或 line id）
+  active    Boolean  @default(true)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@map("notification_endpoints")
+}
+
+// 通知日誌
+model NotificationLog {
+  id        String   @id @default(cuid())
+  parcelId  String?  // 相關包裹
+  channel   String   // 通知渠道
+  address   String   // 收件地址
+  status    String   // 狀態
+  error     String?  // 錯誤訊息
+  sentAt    DateTime @default(now())
+
+  @@map("notification_logs")
+}
+
+// 包裹每日彙總
+model ParcelDailyAgg {
+  id                  String   @id @default(cuid())
+  date                DateTime @unique
+  unitId              String
+  arrivedCount        Int      @default(0)
+  signedCount         Int      @default(0)
+  returnCount         Int      @default(0)
+  medianPickupLatency Int?     // 中位數取件延遲（分鐘）
+  createdAt           DateTime @default(now())
+  updatedAt           DateTime @updatedAt
+
+  @@map("parcel_daily_aggs")
+}

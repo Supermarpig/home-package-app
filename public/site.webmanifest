@@ -1,0 +1,23 @@
+{
+  "name": "包裹收發系統",
+  "short_name": "包裹系統",
+  "description": "智慧包裹管理系統 - 快速登錄、即時通知、便捷簽收",
+  "icons": [
+    {
+      "src": "/android-chrome-192x192.png",
+      "sizes": "192x192",
+      "type": "image/png"
+    },
+    {
+      "src": "/android-chrome-512x512.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    }
+  ],
+  "theme_color": "#3B82F6",
+  "background_color": "#ffffff",
+  "display": "standalone",
+  "start_url": "/",
+  "scope": "/",
+  "lang": "zh-TW"
+}

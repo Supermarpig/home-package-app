@@ -1,0 +1,37 @@
+<svg width="1200" height="630" viewBox="0 0 1200 630" fill="none" xmlns="http://www.w3.org/2000/svg">
+  <!-- 背景漸層 -->
+  <defs>
+    <linearGradient id="bg" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" style="stop-color:#3B82F6;stop-opacity:1" />
+      <stop offset="100%" style="stop-color:#1E40AF;stop-opacity:1" />
+    </linearGradient>
+  </defs>
+  <rect width="1200" height="630" fill="url(#bg)"/>
+  
+  <!-- 包裹圖示 -->
+  <g transform="translate(100, 150)">
+    <rect x="0" y="40" width="200" height="120" rx="12" fill="white" opacity="0.9"/>
+    <path d="M0 40l100-30 100 30" stroke="white" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" opacity="0.9"/>
+    <circle cx="100" cy="100" r="15" fill="#3B82F6"/>
+  </g>
+  
+  <!-- 標題 -->
+  <text x="400" y="200" font-family="Arial, sans-serif" font-size="72" font-weight="bold" fill="white">
+    包裹收發系統
+  </text>
+  
+  <!-- 副標題 -->
+  <text x="400" y="280" font-family="Arial, sans-serif" font-size="32" fill="white" opacity="0.9">
+    智慧包裹管理系統
+  </text>
+  
+  <!-- 功能描述 -->
+  <text x="400" y="350" font-family="Arial, sans-serif" font-size="24" fill="white" opacity="0.8">
+    快速登錄 • 即時通知 • 便捷簽收
+  </text>
+  
+  <!-- 裝飾性元素 -->
+  <circle cx="1000" cy="150" r="80" fill="white" opacity="0.1"/>
+  <circle cx="1100" cy="400" r="60" fill="white" opacity="0.1"/>
+  <circle cx="950" cy="500" r="40" fill="white" opacity="0.1"/>
+</svg>
