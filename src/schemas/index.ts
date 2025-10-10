@@ -41,3 +41,4 @@ export const SearchSchema = z.object({
 })
 
 export type SearchForm = z.infer<typeof SearchSchema>
+

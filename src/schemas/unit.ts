@@ -32,3 +32,4 @@ export const ResidentSearchSchema = z.object({
 })
 
 export type ResidentSearchForm = z.infer<typeof ResidentSearchSchema>
+

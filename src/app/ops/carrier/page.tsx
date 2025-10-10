@@ -11,7 +11,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/u
 import { useUIStore } from '@/stores/ui'
 import { ParcelIntakeSchema, type ParcelIntakeForm } from '@/schemas/parcel'
 import { createParcelIntake } from '@/server/actions/parcel'
-import { Package, Plus, CheckCircle } from 'lucide-react'
+import { Plus } from 'lucide-react'
 
 // 承運商選項
 const carrierOptions = [
@@ -148,26 +148,28 @@ export default function CarrierPage() {
   
   if (showSuccess) {
     return (
-      <div className="min-h-screen bg-background flex items-center justify-center">
-        <Card className="w-full max-w-md">
-          <CardContent className="pt-6">
+      <div className="min-h-screen bg-gradient-to-br from-green-50 via-white to-emerald-50 flex items-center justify-center p-4">
+        <Card className="w-full max-w-2xl">
+          <CardContent className="pt-8">
             <div className="text-center">
-              <CheckCircle className="w-16 h-16 text-green-500 mx-auto mb-4" />
-              <h2 className="text-2xl font-bold mb-2">登錄成功！</h2>
-              <p className="text-muted-foreground mb-6">
+              <div className="text-8xl mb-6">✅</div>
+              <h2 className="text-3xl md:text-4xl font-bold mb-4">登錄成功！</h2>
+              <p className="text-xl md:text-2xl text-gray-600 mb-8">
                 包裹已成功登錄，住戶將收到通知
               </p>
-              <div className="space-y-2">
+              <div className="space-y-4">
                 <Button 
                   onClick={() => setShowSuccess(false)}
-                  className="w-full"
+                  size="lg"
+                  className="w-full text-xl h-16"
                 >
-                  再登錄一筆
+                  繼續登錄包裹
                 </Button>
                 <Button 
                   variant="outline" 
                   onClick={() => window.location.href = '/ops/today'}
-                  className="w-full"
+                  size="lg"
+                  className="w-full text-xl h-16"
                 >
                   查看今日清單
                 </Button>
@@ -180,79 +182,95 @@ export default function CarrierPage() {
   }
   
   return (
-    <div className="min-h-screen bg-background">
+    <div className="min-h-screen bg-gradient-to-br from-blue-50 via-white to-indigo-50">
       <div className="container mx-auto px-4 py-8">
-        <div className="max-w-2xl mx-auto">
+        <div className="max-w-3xl mx-auto">
+          
+          {/* 頁面標題 */}
+          <div className="text-center mb-8">
+            <div className="text-6xl mb-4">📦</div>
+            <h1 className="text-3xl md:text-4xl font-bold text-gray-900 mb-2">
+              包裹登錄
+            </h1>
+            <p className="text-lg md:text-xl text-gray-600">
+              請填寫包裹資訊
+            </p>
+          </div>
           
           <Card>
             <CardHeader>
-              <CardTitle className="flex items-center gap-2">
-                <Package className="w-5 h-5" />
-                包裹資訊
-              </CardTitle>
+              <CardTitle>基本資訊</CardTitle>
               <CardDescription>
-                請填寫包裹相關資訊，標示 * 為必填欄位
+                標示 <span className="text-red-600 font-bold">*</span> 為必填欄位
               </CardDescription>
             </CardHeader>
             <CardContent>
-              <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-6">
+              <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-8">
                 {/* 戶別選擇 */}
-                <div className="space-y-2">
-                  <label className="text-sm font-medium">
-                    戶別 <span className="text-red-500">*</span>
+                <div className="space-y-3">
+                  <label className="text-lg md:text-xl font-bold flex items-center gap-2">
+                    <span className="text-3xl">🏠</span>
+                    戶別 <span className="text-red-600">*</span>
                   </label>
-                  <div className="space-y-2">
-                    <div className="flex gap-2">
+                  <div className="space-y-3">
+                    <div className="flex flex-col md:flex-row gap-3">
                       <Input
-                        placeholder="已選擇的戶別"
+                        placeholder={form.watch('unitId') || "請點選「選擇戶別」按鈕"}
                         value={form.watch('unitId')}
                         readOnly
-                        className="flex-1"
+                        className="flex-1 text-lg"
                       />
                       <Button
                         type="button"
-                        variant="outline"
+                        variant="default"
+                        size="lg"
                         onClick={() => setShowUnitModal(true)}
+                        className="md:w-auto text-lg h-14 px-8"
                       >
                         選擇戶別
                       </Button>
                     </div>
                     {form.formState.errors.unitId && (
-                      <p className="text-sm text-red-500">
-                        {form.formState.errors.unitId.message}
+                      <p className="text-base text-red-600 font-semibold">
+                        ⚠️ {form.formState.errors.unitId.message}
                       </p>
                     )}
                   </div>
                 </div>
                 
                 {/* 件數 */}
-                <div className="space-y-2">
-                  <label className="text-sm font-medium">
-                    件數 <span className="text-red-500">*</span>
+                <div className="space-y-3">
+                  <label className="text-lg md:text-xl font-bold flex items-center gap-2">
+                    <span className="text-3xl">📦</span>
+                    件數 <span className="text-red-600">*</span>
                   </label>
                   <Input
                     type="number"
                     min="1"
                     {...form.register('quantity', { valueAsNumber: true })}
-                    className="w-24"
+                    className="w-32 text-xl text-center"
+                    placeholder="1"
                   />
                   {form.formState.errors.quantity && (
-                    <p className="text-sm text-red-500">
-                      {form.formState.errors.quantity.message}
+                    <p className="text-base text-red-600 font-semibold">
+                      ⚠️ {form.formState.errors.quantity.message}
                     </p>
                   )}
                 </div>
                 
                 {/* 承運商 */}
-                <div className="space-y-2">
-                  <label className="text-sm font-medium">承運商</label>
+                <div className="space-y-3">
+                  <label className="text-lg md:text-xl font-bold flex items-center gap-2">
+                    <span className="text-3xl">🚚</span>
+                    承運商
+                  </label>
                   <Select onValueChange={(value) => form.setValue('carrier', value)}>
-                    <SelectTrigger>
+                    <SelectTrigger className="h-14 text-base">
                       <SelectValue placeholder="請選擇承運商" />
                     </SelectTrigger>
                     <SelectContent>
                       {carrierOptions.map((option) => (
-                        <SelectItem key={option.value} value={option.value}>
+                        <SelectItem key={option.value} value={option.value} className="text-base py-3">
                           {option.label}
                         </SelectItem>
                       ))}
@@ -261,21 +279,26 @@ export default function CarrierPage() {
                 </div>
                 
                 {/* 追蹤碼 */}
-                <div className="space-y-2">
-                  <label className="text-sm font-medium">追蹤碼</label>
-                  <div className="space-y-2">
+                <div className="space-y-3">
+                  <label className="text-lg md:text-xl font-bold flex items-center gap-2">
+                    <span className="text-3xl">🔢</span>
+                    追蹤碼
+                  </label>
+                  <div className="space-y-3">
                     {(form.watch('trackingNumbers') || []).map((tracking, index) => (
-                      <div key={index} className="flex gap-2">
+                      <div key={index} className="flex gap-3">
                         <Input
                           placeholder="輸入追蹤碼"
                           value={tracking}
                           onChange={(e) => updateTrackingNumber(index, e.target.value)}
+                          className="flex-1 text-base"
                         />
                         <Button
                           type="button"
-                          variant="outline"
-                          size="sm"
+                          variant="destructive"
+                          size="default"
                           onClick={() => removeTrackingNumber(index)}
+                          className="px-6"
                         >
                           移除
                         </Button>
@@ -284,66 +307,73 @@ export default function CarrierPage() {
                     <Button
                       type="button"
                       variant="outline"
-                      size="sm"
+                      size="lg"
                       onClick={addTrackingNumber}
-                      className="w-full"
+                      className="w-full text-base"
                     >
-                      <Plus className="w-4 h-4 mr-2" />
+                      <Plus className="w-5 h-5 mr-2" />
                       新增追蹤碼
                     </Button>
                   </div>
                 </div>
                 
                 {/* 收件人提示 */}
-                <div className="space-y-2">
-                  <label className="text-sm font-medium">收件人提示</label>
+                <div className="space-y-3">
+                  <label className="text-lg md:text-xl font-bold flex items-center gap-2">
+                    <span className="text-3xl">👤</span>
+                    收件人提示
+                  </label>
                   <Input
-                    placeholder="例：王小明、王先生、後四碼1234..."
+                    placeholder="例：王小明、王先生..."
                     {...form.register('recipientHint')}
+                    className="text-base"
                   />
                 </div>
                 
                 {/* 備註 */}
-                <div className="space-y-2">
-                  <label className="text-sm font-medium">備註</label>
+                <div className="space-y-3">
+                  <label className="text-lg md:text-xl font-bold flex items-center gap-2">
+                    <span className="text-3xl">📝</span>
+                    備註
+                  </label>
                   <textarea
-                    className="w-full min-h-[80px] px-3 py-2 border border-input rounded-md resize-none focus:outline-none focus:ring-2 focus:ring-ring"
+                    className="w-full min-h-[120px] px-4 py-3 text-base border-2 border-gray-300 rounded-lg resize-none focus:outline-none focus:ring-4 focus:ring-blue-200 focus:border-blue-500"
                     placeholder="其他備註資訊..."
                     {...form.register('notes')}
                   />
                 </div>
                 
                 {/* 立即通知 */}
-                <div className="flex items-center space-x-2">
+                <div className="flex items-center space-x-3 p-4 border-2 border-gray-200 rounded-lg bg-blue-50">
                   <input
                     type="checkbox"
                     id="notifyNow"
                     {...form.register('notifyNow')}
-                    className="rounded border-input"
+                    className="w-6 h-6 rounded border-input"
                   />
-                  <label htmlFor="notifyNow" className="text-sm font-medium">
+                  <label htmlFor="notifyNow" className="text-lg font-bold cursor-pointer flex items-center gap-2">
+                    <span className="text-2xl">🔔</span>
                     立即通知住戶
                   </label>
                 </div>
                 
                 {/* 提交按鈕 */}
-                <div className="flex gap-4 pt-6">
+                <div className="flex flex-col md:flex-row gap-4 pt-8">
                   <Button
                     type="submit"
                     disabled={isSubmitting}
-                    className="flex-1 h-12 text-base font-semibold bg-blue-600 hover:bg-blue-700 text-white shadow-lg hover:shadow-xl transition-all duration-200 transform hover:scale-[1.02] active:scale-[0.98] rounded-lg border-0"
+                    size="lg"
+                    className="flex-1 h-16 md:h-18 text-xl font-bold"
                   >
                     {isSubmitting ? (
-                      <div className="flex items-center gap-2">
-                        <div className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin"></div>
-                        登錄中...
+                      <div className="flex items-center gap-3">
+                        <div className="w-6 h-6 border-3 border-white border-t-transparent rounded-full animate-spin"></div>
+                        <span>登錄中...</span>
                       </div>
                     ) : (
-                      <div className="flex items-center gap-2">
-                        <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 6v6m0 0v6m0-6h6m-6 0H6" />
-                        </svg>
-                        登錄包裹
+                      <div className="flex items-center gap-3">
+                        <span className="text-2xl">✅</span>
+                        <span>登錄包裹</span>
                       </div>
                     )}
                   </Button>
@@ -352,13 +382,12 @@ export default function CarrierPage() {
                     variant="outline"
                     onClick={() => form.reset()}
                     disabled={isSubmitting}
-                    className="px-6 h-12 text-base font-medium border-gray-300 hover:border-gray-400 hover:bg-gray-50 transition-all duration-200 rounded-lg"
+                    size="lg"
+                    className="md:w-auto h-16 md:h-18 text-xl font-bold px-8"
                   >
-                    <div className="flex items-center gap-2">
-                      <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
-                      </svg>
-                      重設
+                    <div className="flex items-center gap-3">
+                      <span className="text-2xl">↺</span>
+                      <span>重設</span>
                     </div>
                   </Button>
                 </div>

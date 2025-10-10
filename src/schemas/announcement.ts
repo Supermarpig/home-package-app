@@ -15,3 +15,4 @@ export const EditAnnouncementSchema = AnnouncementSchema.extend({
 })
 
 export type EditAnnouncementForm = z.infer<typeof EditAnnouncementSchema>
+

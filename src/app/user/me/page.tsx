@@ -211,65 +211,70 @@ export default function MePage() {
   }
   
   return (
-    <div className="min-h-screen bg-background">
-      <div className="container mx-auto px-4 py-8">
+    <div className="min-h-screen bg-gradient-to-br from-blue-50 via-white to-indigo-50">
+      <div className="container mx-auto px-4 py-8 max-w-4xl">
         
         {/* 通知設定 */}
-        <Card className="mb-6">
+        <Card className="mb-8">
           <CardHeader>
-            <CardTitle className="flex items-center gap-2">
-              <Settings className="w-5 h-5" />
-              通知設定
-            </CardTitle>
+            <div className="flex items-center gap-3 mb-2">
+              <div className="text-4xl">⚙️</div>
+              <CardTitle>通知設定</CardTitle>
+            </div>
             <CardDescription>
               設定您希望接收通知的方式
             </CardDescription>
           </CardHeader>
           <CardContent>
-            <div className="space-y-4">
+            <div className="space-y-6">
               {/* Email 設定 */}
-              <div className="flex items-center gap-4">
-                <Mail className="w-5 h-5 text-muted-foreground" />
-                <div className="flex-1">
-                  <p className="font-medium">Email 通知</p>
-                  <p className="text-sm text-muted-foreground">
-                    {settings.email.enabled ? `已綁定: ${settings.email.address}` : '尚未綁定 Email'}
-                  </p>
+              <div className="p-4 md:p-6 border-2 border-gray-200 rounded-xl bg-gray-50">
+                <div className="flex items-start gap-4 mb-4">
+                  <Mail className="w-8 h-8 text-blue-600 mt-1" />
+                  <div className="flex-1">
+                    <p className="text-xl font-bold mb-2">Email 通知</p>
+                    <p className="text-base text-gray-600">
+                      {settings.email.enabled ? `已綁定: ${settings.email.address}` : '尚未綁定 Email'}
+                    </p>
+                  </div>
                 </div>
                 {!settings.email.enabled && (
-                  <div className="flex gap-2">
+                  <div className="flex flex-col md:flex-row gap-3 mt-4">
                     <Input
-                      placeholder="輸入 Email 地址"
+                      placeholder="請輸入您的 Email 地址"
                       value={email}
                       onChange={(e) => setEmail(e.target.value)}
-                      className="w-64"
+                      className="flex-1"
+                      type="email"
                     />
-                    <Button onClick={handleBindEmail} size="sm">
-                      綁定
+                    <Button onClick={handleBindEmail} size="default" className="md:w-auto">
+                      綁定 Email
                     </Button>
                   </div>
                 )}
               </div>
               
               {/* LINE 設定 */}
-              <div className="flex items-center gap-4">
-                <MessageCircle className="w-5 h-5 text-muted-foreground" />
-                <div className="flex-1">
-                  <p className="font-medium">LINE 通知</p>
-                  <p className="text-sm text-muted-foreground">
-                    {settings.line.enabled ? `已綁定: ${settings.line.userId}` : '尚未綁定 LINE'}
-                  </p>
+              <div className="p-4 md:p-6 border-2 border-gray-200 rounded-xl bg-gray-50">
+                <div className="flex items-start gap-4 mb-4">
+                  <MessageCircle className="w-8 h-8 text-green-600 mt-1" />
+                  <div className="flex-1">
+                    <p className="text-xl font-bold mb-2">LINE 通知</p>
+                    <p className="text-base text-gray-600">
+                      {settings.line.enabled ? `已綁定: ${settings.line.userId}` : '尚未綁定 LINE'}
+                    </p>
+                  </div>
                 </div>
                 {!settings.line.enabled && (
-                  <div className="flex gap-2">
+                  <div className="flex flex-col md:flex-row gap-3 mt-4">
                     <Input
-                      placeholder="輸入 LINE User ID"
+                      placeholder="請輸入您的 LINE User ID"
                       value={lineUserId}
                       onChange={(e) => setLineUserId(e.target.value)}
-                      className="w-64"
+                      className="flex-1"
                     />
-                    <Button onClick={handleBindLine} size="sm">
-                      綁定
+                    <Button onClick={handleBindLine} size="default" className="md:w-auto">
+                      綁定 LINE
                     </Button>
                   </div>
                 )}
@@ -279,44 +284,68 @@ export default function MePage() {
         </Card>
         
         {/* 待簽收包裹 */}
-        <Card className="mb-6">
+        <Card className="mb-8">
           <CardHeader>
-            <CardTitle>待簽收包裹 ({pendingParcels.length})</CardTitle>
+            <div className="flex items-center gap-3 mb-2">
+              <div className="text-4xl">📦</div>
+              <div className="flex-1">
+                <CardTitle>待簽收包裹</CardTitle>
+                <div className="mt-2">
+                  <span className="inline-flex items-center justify-center w-12 h-12 rounded-full bg-blue-600 text-white text-2xl font-bold">
+                    {pendingParcels.length}
+                  </span>
+                </div>
+              </div>
+            </div>
             <CardDescription>
               請及時簽收您的包裹
             </CardDescription>
           </CardHeader>
           <CardContent>
             {pendingParcels.length === 0 ? (
-              <div className="text-center py-8">
-                <Package className="w-12 h-12 text-muted-foreground mx-auto mb-4" />
-                <h3 className="text-lg font-medium mb-2">沒有待簽收包裹</h3>
-                <p className="text-muted-foreground">
+              <div className="text-center py-12">
+                <div className="text-7xl mb-6">✅</div>
+                <h3 className="text-2xl font-bold mb-3">沒有待簽收包裹</h3>
+                <p className="text-lg text-gray-600">
                   目前沒有需要簽收的包裹
                 </p>
               </div>
             ) : (
               <div className="space-y-4">
                 {pendingParcels.map((parcel) => (
-                  <div key={parcel.id} className="flex items-center justify-between p-4 border rounded-lg">
-                    <div className="flex items-center gap-3">
-                      {getStatusIcon(parcel.status)}
-                      <div>
-                        <h3 className="font-medium">{parcel.unitCode}</h3>
-                        <p className="text-sm text-muted-foreground">
-                          {parcel.carrier} • {parcel.quantity} 件
-                        </p>
-                        <p className="text-sm text-muted-foreground">
-                          到貨時間: {new Date(parcel.arrivedAt).toLocaleString('zh-TW')}
-                        </p>
+                  <div key={parcel.id} className="p-5 md:p-6 border-2 border-gray-300 rounded-xl bg-gradient-to-br from-blue-50 to-white hover:shadow-lg transition-shadow">
+                    <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
+                      <div className="flex items-start gap-4 flex-1">
+                        <div className="text-4xl">📦</div>
+                        <div className="flex-1">
+                          <h3 className="text-xl font-bold mb-2">{parcel.unitCode}</h3>
+                          <div className="space-y-1">
+                            <p className="text-base text-gray-700">
+                              <span className="font-semibold">承運商：</span>{parcel.carrier}
+                            </p>
+                            <p className="text-base text-gray-700">
+                              <span className="font-semibold">件數：</span>{parcel.quantity} 件
+                            </p>
+                            <p className="text-base text-gray-600">
+                              <span className="font-semibold">到貨：</span>
+                              {new Date(parcel.arrivedAt).toLocaleString('zh-TW', {
+                                month: 'long',
+                                day: 'numeric',
+                                hour: '2-digit',
+                                minute: '2-digit'
+                              })}
+                            </p>
+                          </div>
+                        </div>
                       </div>
+                      <Button
+                        onClick={() => handleSignParcel(parcel.id)}
+                        size="lg"
+                        className="w-full md:w-auto text-lg h-14 px-8"
+                      >
+                        立即簽收
+                      </Button>
                     </div>
-                    <Button
-                      onClick={() => handleSignParcel(parcel.id)}
-                      size="sm"
-                    >
-                      簽收
-                    </Button>
                   </div>
                 ))}
               </div>
@@ -327,39 +356,63 @@ export default function MePage() {
         {/* 已簽收包裹 */}
         <Card>
           <CardHeader>
-            <CardTitle>已簽收包裹 ({signedParcels.length})</CardTitle>
+            <div className="flex items-center gap-3 mb-2">
+              <div className="text-4xl">✅</div>
+              <div className="flex-1">
+                <CardTitle>已簽收包裹</CardTitle>
+                <div className="mt-2">
+                  <span className="inline-flex items-center justify-center w-12 h-12 rounded-full bg-green-600 text-white text-2xl font-bold">
+                    {signedParcels.length}
+                  </span>
+                </div>
+              </div>
+            </div>
             <CardDescription>
               您已簽收的包裹記錄
             </CardDescription>
           </CardHeader>
           <CardContent>
             {signedParcels.length === 0 ? (
-              <div className="text-center py-8">
-                <CheckCircle className="w-12 h-12 text-muted-foreground mx-auto mb-4" />
-                <h3 className="text-lg font-medium mb-2">沒有已簽收包裹</h3>
-                <p className="text-muted-foreground">
+              <div className="text-center py-12">
+                <div className="text-7xl mb-6">📭</div>
+                <h3 className="text-2xl font-bold mb-3">沒有已簽收包裹</h3>
+                <p className="text-lg text-gray-600">
                   您尚未簽收任何包裹
                 </p>
               </div>
             ) : (
               <div className="space-y-4">
                 {signedParcels.map((parcel) => (
-                  <div key={parcel.id} className="flex items-center justify-between p-4 border rounded-lg">
-                    <div className="flex items-center gap-3">
-                      {getStatusIcon(parcel.status)}
-                      <div>
-                        <h3 className="font-medium">{parcel.unitCode}</h3>
-                        <p className="text-sm text-muted-foreground">
-                          {parcel.carrier} • {parcel.quantity} 件
-                        </p>
-                        <p className="text-sm text-muted-foreground">
-                          簽收時間: {new Date(parcel.signedAt).toLocaleString('zh-TW')}
-                        </p>
+                  <div key={parcel.id} className="p-5 md:p-6 border-2 border-gray-200 rounded-xl bg-gray-50 hover:bg-gray-100 transition-colors">
+                    <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
+                      <div className="flex items-start gap-4 flex-1">
+                        <div className="text-4xl">✅</div>
+                        <div className="flex-1">
+                          <h3 className="text-xl font-bold mb-2">{parcel.unitCode}</h3>
+                          <div className="space-y-1">
+                            <p className="text-base text-gray-700">
+                              <span className="font-semibold">承運商：</span>{parcel.carrier}
+                            </p>
+                            <p className="text-base text-gray-700">
+                              <span className="font-semibold">件數：</span>{parcel.quantity} 件
+                            </p>
+                            <p className="text-base text-gray-600">
+                              <span className="font-semibold">簽收時間：</span>
+                              {new Date(parcel.signedAt).toLocaleString('zh-TW', {
+                                month: 'long',
+                                day: 'numeric',
+                                hour: '2-digit',
+                                minute: '2-digit'
+                              })}
+                            </p>
+                          </div>
+                        </div>
+                      </div>
+                      <div className="flex items-center gap-2 text-green-600">
+                        <CheckCircle className="w-8 h-8" />
+                        <span className="text-lg font-bold">已簽收</span>
                       </div>
                     </div>
-                    <span className="text-sm text-green-600 font-medium">
-                      已簽收
-                    </span>
                   </div>
                 ))}
               </div>

@@ -38,3 +38,4 @@ export const NotificationPreferenceSchema = z.object({
 })
 
 export type NotificationPreferenceForm = z.infer<typeof NotificationPreferenceSchema>
+

@@ -23,17 +23,17 @@ export function Navigation() {
 
   return (
     <>
-      <nav className="bg-white border-b border-gray-200">
+      <nav className="bg-white border-b-2 border-gray-200 shadow-sm">
         <div className="container mx-auto px-4">
-          <div className="flex items-center justify-between h-16">
-            <div className="flex items-center space-x-8">
-              <Link href="/" className="flex items-center space-x-2">
-                <Package className="w-8 h-8 text-primary" />
-                <span className="text-xl font-bold text-gray-900">{pageTitle}</span>
+          <div className="flex items-center justify-between h-20 md:h-24">
+            <div className="flex items-center space-x-4">
+              <Link href="/" className="flex items-center space-x-3 hover:opacity-80 transition-opacity">
+                <div className="text-4xl md:text-5xl">📦</div>
+                <span className="text-xl md:text-2xl font-bold text-gray-900 hidden sm:inline">{pageTitle}</span>
               </Link>
             </div>
             
-            <div className="hidden md:flex items-center space-x-4">
+            <div className="hidden lg:flex items-center space-x-2">
               {navigation.map((item) => {
                 const Icon = item.icon
                 const isActive = pathname === item.href
@@ -42,11 +42,11 @@ export function Navigation() {
                   <Link key={item.name} href={item.href}>
                     <Button
                       variant={isActive ? 'default' : 'ghost'}
-                      size="sm"
-                      className="flex items-center space-x-2"
+                      size="default"
+                      className="flex items-center space-x-2 text-base h-12 px-5"
                     >
-                      <Icon className="w-4 h-4" />
-                      <span>{item.name}</span>
+                      <Icon className="w-5 h-5" />
+                      <span className="font-semibold">{item.name}</span>
                     </Button>
                   </Link>
                 )
@@ -54,9 +54,9 @@ export function Navigation() {
             </div>
             
             {/* 手機版選單按鈕 */}
-            <div className="md:hidden">
-              <Button variant="ghost" size="sm">
-                <Package className="w-5 h-5" />
+            <div className="lg:hidden">
+              <Button variant="outline" size="default" className="h-12 px-4">
+                <Package className="w-6 h-6" />
               </Button>
             </div>
           </div>
