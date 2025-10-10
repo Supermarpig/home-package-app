@@ -45,7 +45,7 @@ export default function CarrierPage() {
       unitId: '',
       quantity: 1,
       carrier: '',
-      trackingNumbers: [],
+      trackingNumbers: [''],
       recipientHint: '',
       notes: '',
       notifyNow: true
@@ -58,13 +58,14 @@ export default function CarrierPage() {
       ? [375, 377, 379, 381, 383,'383-1', 385,'385-1', 387,'387-1', 389,'389-1', 391, 393, 395,'395-1', 397, 399, 401, 403, 405,'405-1', 407, 409, 411,'411-1', 413, 415, 417, 419, 421, 423, 425, 427, 429, 431, 433, 435, 437, 439, 441,'441-1', 443, 445, 447, 449, 451, 453, 455, 457, 459, 461, 463, 465, 467, 469,'469-1', 471, 473]
       : [1, 3, 5, 7, 9, '9-1', 11, 13, 15, '15-1', 17, 19, 21, '21-1', '21-2', '21-3', 23, '23-1', 25, 27, 29, '29-1', 31, 33, 35, '35-1', 37, 39, 41,'41-1', 43, 45, 47, '47-1', 49, 51, 53,'53-1', 55, 57, 59,'59-1', 61, 63]
     
-    const buttons: { value: string; label: string }[] = []
+    const buttons: { value: string; label: string; displayLabel: string }[] = []
     
     // 處理所有號碼（包含一般號碼和號碼之一）
     numbers.forEach(number => {
       buttons.push({
         value: `${street}${number}號`,
-        label: `${street}${number}號`
+        label: `${street}${number}號`,
+        displayLabel: `${number}號` // 簡化顯示，不含街道名稱
       })
     })
     
@@ -92,6 +93,18 @@ export default function CarrierPage() {
   
   // 提交表單
   const onSubmit = async (data: ParcelIntakeForm) => {
+    // 驗證手機後四碼
+    if (!data.trackingNumbers?.[0] || data.trackingNumbers[0].length !== 4) {
+      showToast('請輸入完整的手機後四碼（4位數字）', 'error')
+      return
+    }
+    
+    // 驗證收件人姓氏
+    if (!data.recipientHint || data.recipientHint.trim() === '') {
+      showToast('請輸入收件人姓氏', 'error')
+      return
+    }
+    
     setIsSubmitting(true)
     try {
       const formData = new FormData()
@@ -111,7 +124,15 @@ export default function CarrierPage() {
       
       if (result.ok) {
         setShowSuccess(true)
-        form.reset()
+        form.reset({
+          unitId: '',
+          quantity: 1,
+          carrier: '',
+          trackingNumbers: [''],
+          recipientHint: '',
+          notes: '',
+          notifyNow: true
+        })
         showToast('包裹登錄成功！', 'success')
         
         // 3秒後隱藏成功訊息
@@ -126,25 +147,6 @@ export default function CarrierPage() {
     }
   }
   
-  // 新增追蹤碼
-  const addTrackingNumber = () => {
-    const current = form.getValues('trackingNumbers') || []
-    form.setValue('trackingNumbers', [...current, ''])
-  }
-  
-  // 移除追蹤碼
-  const removeTrackingNumber = (index: number) => {
-    const current = form.getValues('trackingNumbers') || []
-    form.setValue('trackingNumbers', current.filter((_, i) => i !== index))
-  }
-  
-  // 更新追蹤碼
-  const updateTrackingNumber = (index: number, value: string) => {
-    const current = form.getValues('trackingNumbers') || []
-    const updated = [...current]
-    updated[index] = value
-    form.setValue('trackingNumbers', updated)
-  }
   
   if (showSuccess) {
     return (
@@ -238,6 +240,50 @@ export default function CarrierPage() {
                   </div>
                 </div>
                 
+                {/* 收件人姓氏 */}
+                <div className="space-y-3">
+                  <label className="text-lg md:text-xl font-bold flex items-center gap-2">
+                    <span className="text-3xl">👤</span>
+                    收件人姓氏 <span className="text-red-600">*</span>
+                  </label>
+                  <Input
+                    placeholder="例：王、李、陳..."
+                    {...form.register('recipientHint')}
+                    className="text-xl h-14"
+                    required
+                  />
+                  {form.formState.errors.recipientHint && (
+                    <p className="text-base text-red-600 font-semibold">
+                      ⚠️ {form.formState.errors.recipientHint.message}
+                    </p>
+                  )}
+                </div>
+                
+                {/* 手機後四碼 */}
+                <div className="space-y-3">
+                  <label className="text-lg md:text-xl font-bold flex items-center gap-2">
+                    <span className="text-3xl">📱</span>
+                    手機後四碼 <span className="text-red-600">*</span>
+                  </label>
+                  <Input
+                    placeholder="請輸入4位數字"
+                    value={form.watch('trackingNumbers')?.[0] || ''}
+                    onChange={(e) => {
+                      // 只允許輸入數字且最多4位
+                      const value = e.target.value.replace(/\D/g, '').slice(0, 4)
+                      form.setValue('trackingNumbers', [value])
+                    }}
+                    maxLength={4}
+                    className="text-xl h-14 text-center tracking-widest"
+                    required
+                  />
+                  {(!form.watch('trackingNumbers')?.[0] || form.watch('trackingNumbers')?.[0].length !== 4) && form.formState.isSubmitted && (
+                    <p className="text-base text-red-600 font-semibold">
+                      ⚠️ 請輸入完整的4位數字
+                    </p>
+                  )}
+                </div>
+                
                 {/* 件數 */}
                 <div className="space-y-3">
                   <label className="text-lg md:text-xl font-bold flex items-center gap-2">
@@ -248,7 +294,7 @@ export default function CarrierPage() {
                     type="number"
                     min="1"
                     {...form.register('quantity', { valueAsNumber: true })}
-                    className="w-32 text-xl text-center"
+                    className="w-32 text-xl text-center h-14"
                     placeholder="1"
                   />
                   {form.formState.errors.quantity && (
@@ -276,58 +322,6 @@ export default function CarrierPage() {
                       ))}
                     </SelectContent>
                   </Select>
-                </div>
-                
-                {/* 追蹤碼 */}
-                <div className="space-y-3">
-                  <label className="text-lg md:text-xl font-bold flex items-center gap-2">
-                    <span className="text-3xl">🔢</span>
-                    追蹤碼
-                  </label>
-                  <div className="space-y-3">
-                    {(form.watch('trackingNumbers') || []).map((tracking, index) => (
-                      <div key={index} className="flex gap-3">
-                        <Input
-                          placeholder="輸入追蹤碼"
-                          value={tracking}
-                          onChange={(e) => updateTrackingNumber(index, e.target.value)}
-                          className="flex-1 text-base"
-                        />
-                        <Button
-                          type="button"
-                          variant="destructive"
-                          size="default"
-                          onClick={() => removeTrackingNumber(index)}
-                          className="px-6"
-                        >
-                          移除
-                        </Button>
-                      </div>
-                    ))}
-                    <Button
-                      type="button"
-                      variant="outline"
-                      size="lg"
-                      onClick={addTrackingNumber}
-                      className="w-full text-base"
-                    >
-                      <Plus className="w-5 h-5 mr-2" />
-                      新增追蹤碼
-                    </Button>
-                  </div>
-                </div>
-                
-                {/* 收件人提示 */}
-                <div className="space-y-3">
-                  <label className="text-lg md:text-xl font-bold flex items-center gap-2">
-                    <span className="text-3xl">👤</span>
-                    收件人提示
-                  </label>
-                  <Input
-                    placeholder="例：王小明、王先生..."
-                    {...form.register('recipientHint')}
-                    className="text-base"
-                  />
                 </div>
                 
                 {/* 備註 */}
@@ -380,7 +374,15 @@ export default function CarrierPage() {
                   <Button
                     type="button"
                     variant="outline"
-                    onClick={() => form.reset()}
+                    onClick={() => form.reset({
+                      unitId: '',
+                      quantity: 1,
+                      carrier: '',
+                      trackingNumbers: [''],
+                      recipientHint: '',
+                      notes: '',
+                      notifyNow: true
+                    })}
                     disabled={isSubmitting}
                     size="lg"
                     className="md:w-auto h-16 md:h-18 text-xl font-bold px-8"
@@ -459,7 +461,7 @@ export default function CarrierPage() {
                 <div className="space-y-6">
                   <div>
                     <h5 className="text-sm font-medium text-gray-600 mb-3">地址號碼</h5>
-                    <div className="grid grid-cols-4 md:grid-cols-6 lg:grid-cols-8 gap-2 max-h-48 overflow-y-auto p-3 border rounded-lg bg-gray-50/50">
+                    <div className="grid grid-cols-5 md:grid-cols-8 lg:grid-cols-10 gap-2 max-h-48 overflow-y-auto p-3 border rounded-lg bg-gray-50/50">
                       {(selectedStreet === '福德街' ? fudeStreetButtons : alley373Buttons).map((button) => (
                         <Button
                           key={button.value}
@@ -472,7 +474,7 @@ export default function CarrierPage() {
                               : 'hover:bg-white hover:shadow-sm'
                           }`}
                         >
-                          {button.label}
+                          {button.displayLabel}
                         </Button>
                       ))}
                     </div>
