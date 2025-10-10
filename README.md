@@ -4,11 +4,11 @@
 
 ## 🚀 技術棧
 
-- **Next.js 14** - React 框架 (App Router)
+- **Next.js 15** - React 框架 (App Router)
 - **TypeScript** - 類型安全
+- **MongoDB** - NoSQL 資料庫（免費 512MB）
 - **Tailwind CSS** - 樣式框架
 - **shadcn/ui** - UI 元件庫
-- **Prisma** - 資料庫 ORM
 - **Zustand** - 狀態管理
 - **React Hook Form** - 表單管理
 - **Zod** - 資料驗證
@@ -46,44 +46,42 @@ src/
 
 ## 🚀 快速開始
 
+> **📘 完整設定指南**：請參考 [SETUP_QUICKSTART.md](./SETUP_QUICKSTART.md)
+
 ### 1. 安裝依賴
 
 ```bash
 pnpm install
 ```
 
-### 2. 設定環境變數
+### 2. 設定 MongoDB Atlas
+
+1. 註冊 [MongoDB Atlas](https://www.mongodb.com/cloud/atlas/register)（免費）
+2. 建立免費叢集
+3. 取得連線字串
+
+詳細步驟：[DATABASE_SETUP.md](./DATABASE_SETUP.md)
+
+### 3. 設定環境變數
 
 ```bash
 cp .env.example .env.local
+# 編輯 .env.local 填入 MongoDB 連線字串
 ```
 
-編輯 `.env.local` 檔案，設定資料庫連線：
-
-```env
-DATABASE_URL="postgresql://username:password@localhost:5432/parcel_system"
-```
-
-### 3. 初始化資料庫
+### 4. 初始化資料庫
 
 ```bash
-# 生成 Prisma 客戶端
-pnpm db:generate
-
-# 推送 schema 到資料庫
-pnpm db:push
-
-# 種子資料 (可選)
-pnpm db:seed
+pnpm run db:seed
 ```
 
-### 4. 啟動開發伺服器
+### 5. 啟動開發伺服器
 
 ```bash
 pnpm dev
 ```
 
-### 5. 開啟瀏覽器
+### 6. 開啟瀏覽器
 
 訪問 [http://localhost:3000](http://localhost:3000)
 
@@ -130,14 +128,27 @@ pnpm db:seed        # 種子資料
 - 優先考慮繁體中文使用體驗
 - 注重程式碼的可維護性與可重用性
 
+## 📚 文件
+
+- 📖 [專案規格書](./PROJECT_SPECIFICATION.md) - 完整的系統需求與設計
+- 🚀 [快速開始指南](./SETUP_QUICKSTART.md) - 5 分鐘快速設定
+- 🗄️ [資料庫設定指南](./DATABASE_SETUP.md) - MongoDB Atlas 詳細設定
+- 📊 [資料庫架構文件](./DATABASE_SCHEMA.md) - 完整的資料結構說明
+- 🔄 [遷移指南](./MIGRATION.md) - 從 Prisma 遷移到 MongoDB
+- ✅ [遷移總結](./DATABASE_MIGRATION_SUMMARY.md) - 已完成的工作總結
+
 ## 📝 待辦事項
 
-- [ ] 實作通知系統 (LINE Messaging API, Email SMTP)
-- [ ] 建立更多 UI 元件 (Table, Dialog, Sheet)
-- [ ] 實作資料庫查詢 Server Actions
-- [ ] 加入認證與授權系統
-- [ ] 實作資料匯入/匯出功能
-- [ ] 加入單元測試與整合測試
+- [x] ✅ 資料庫架構設計
+- [x] ✅ MongoDB 整合與索引優化
+- [x] ✅ 包裹 CRUD Server Actions
+- [x] ✅ 戶別/住戶管理 Server Actions
+- [x] ✅ 查詢函數與統計
+- [ ] ⏳ 實作通知系統 (LINE Messaging API, Email SMTP)
+- [ ] ⏳ 完成所有頁面 UI
+- [ ] ⏳ 加入認證與授權系統
+- [ ] ⏳ 實作資料匯入/匯出功能
+- [ ] ⏳ 加入單元測試與整合測試
 
 ## 🤝 貢獻指南
 

@@ -1,7 +1,9 @@
 "use server"
 
-import { prisma } from "@/lib/prisma"
+import { getDatabase, Collections } from "@/lib/mongodb"
+import { ObjectId } from "mongodb"
 import { EmailBindingSchema, LineBindingSchema, NotificationPreferenceSchema } from "@/schemas/notification"
+import type { NotificationEndpoint, ResidentPreference } from "@/types/models"
 import { revalidatePath } from "next/cache"
 
 // 結果類型定義
@@ -31,43 +33,49 @@ export async function bindEmail(formData: FormData): Promise<ActionResult> {
       }
     }
 
+    const db = await getDatabase()
+    const residentObjectId = new ObjectId(residentId)
+    const now = new Date()
+
     // 檢查是否已存在相同的 Email 綁定
-    const existingEndpoint = await prisma.notificationEndpoint.findFirst({
-      where: {
-        residentId,
-        channel: "EMAIL",
-        address: validatedData.email,
-      },
+    const existingEndpoint = await db.collection(Collections.NOTIFICATION_ENDPOINTS).findOne({
+      residentId: residentObjectId,
+      channel: "EMAIL",
+      address: validatedData.email,
     })
 
     if (existingEndpoint) {
       // 更新現有綁定
-      await prisma.notificationEndpoint.update({
-        where: { id: existingEndpoint.id },
-        data: {
-          active: validatedData.enabled,
-          updatedAt: new Date(),
-        },
-      })
+      await db.collection(Collections.NOTIFICATION_ENDPOINTS).updateOne(
+        { _id: existingEndpoint._id },
+        {
+          $set: {
+            active: validatedData.enabled,
+            updatedAt: now,
+          },
+        }
+      )
     } else {
       // 建立新綁定
-      await prisma.notificationEndpoint.create({
-        data: {
-          residentId,
-          channel: "EMAIL",
-          address: validatedData.email,
-          active: validatedData.enabled,
-        },
-      })
+      const endpoint: NotificationEndpoint = {
+        residentId: residentObjectId,
+        channel: "EMAIL",
+        address: validatedData.email,
+        active: validatedData.enabled,
+        createdAt: now,
+        updatedAt: now,
+      }
+
+      await db.collection(Collections.NOTIFICATION_ENDPOINTS).insertOne(endpoint)
     }
 
     // 更新住戶的 email 欄位
-    await prisma.resident.update({
-      where: { id: residentId },
-      data: { email: validatedData.email },
-    })
+    await db.collection(Collections.RESIDENTS).updateOne(
+      { _id: residentObjectId },
+      { $set: { email: validatedData.email, updatedAt: now } }
+    )
 
-    revalidatePath("/me")
+    revalidatePath("/user/me")
     revalidatePath("/admin")
 
     return {
@@ -103,43 +111,49 @@ export async function bindLine(formData: FormData): Promise<ActionResult> {
       }
     }
 
+    const db = await getDatabase()
+    const residentObjectId = new ObjectId(residentId)
+    const now = new Date()
+
     // 檢查是否已存在相同的 LINE 綁定
-    const existingEndpoint = await prisma.notificationEndpoint.findFirst({
-      where: {
-        residentId,
-        channel: "LINE_MESSAGING",
-        address: validatedData.lineUserId,
-      },
+    const existingEndpoint = await db.collection(Collections.NOTIFICATION_ENDPOINTS).findOne({
+      residentId: residentObjectId,
+      channel: "LINE_MESSAGING",
+      address: validatedData.lineUserId,
     })
 
     if (existingEndpoint) {
       // 更新現有綁定
-      await prisma.notificationEndpoint.update({
-        where: { id: existingEndpoint.id },
-        data: {
-          active: validatedData.enabled,
-          updatedAt: new Date(),
-        },
-      })
+      await db.collection(Collections.NOTIFICATION_ENDPOINTS).updateOne(
+        { _id: existingEndpoint._id },
+        {
+          $set: {
+            active: validatedData.enabled,
+            updatedAt: now,
+          },
+        }
+      )
     } else {
       // 建立新綁定
-      await prisma.notificationEndpoint.create({
-        data: {
-          residentId,
-          channel: "LINE_MESSAGING",
-          address: validatedData.lineUserId,
-          active: validatedData.enabled,
-        },
-      })
+      const endpoint: NotificationEndpoint = {
+        residentId: residentObjectId,
+        channel: "LINE_MESSAGING",
+        address: validatedData.lineUserId,
+        active: validatedData.enabled,
+        createdAt: now,
+        updatedAt: now,
+      }
+
+      await db.collection(Collections.NOTIFICATION_ENDPOINTS).insertOne(endpoint)
     }
 
     // 更新住戶的 lineUserId 欄位
-    await prisma.resident.update({
-      where: { id: residentId },
-      data: { lineUserId: validatedData.lineUserId },
-    })
+    await db.collection(Collections.RESIDENTS).updateOne(
+      { _id: residentObjectId },
+      { $set: { lineUserId: validatedData.lineUserId, updatedAt: now } }
+    )
 
-    revalidatePath("/me")
+    revalidatePath("/user/me")
     revalidatePath("/admin")
 
     return {
@@ -169,11 +183,21 @@ export async function unbindNotification(formData: FormData): Promise<ActionResu
       }
     }
 
-    await prisma.notificationEndpoint.delete({
-      where: { id: endpointId },
+    const db = await getDatabase()
+
+    const result = await db.collection(Collections.NOTIFICATION_ENDPOINTS).deleteOne({
+      _id: new ObjectId(endpointId),
     })
 
-    revalidatePath("/me")
+    if (result.deletedCount === 0) {
+      return {
+        ok: false,
+        code: "NOT_FOUND",
+        message: "通知端點不存在",
+      }
+    }
+
+    revalidatePath("/user/me")
     revalidatePath("/admin")
 
     return {
@@ -215,6 +239,10 @@ export async function updateNotificationSettings(formData: FormData): Promise<Ac
       }
     }
 
+    const db = await getDatabase()
+    const residentObjectId = new ObjectId(residentId)
+    const now = new Date()
+
     // 更新或建立通知偏好設定
     const preferences = [
       { channel: "arrival", enabled: validatedData.arrivalNotification },
@@ -223,23 +251,27 @@ export async function updateNotificationSettings(formData: FormData): Promise<Ac
     ]
 
     for (const pref of preferences) {
-      await prisma.residentPreference.upsert({
-        where: {
-          id: `${residentId}_${pref.channel}`,
+      await db.collection(Collections.RESIDENT_PREFERENCES).updateOne(
+        {
+          residentId: residentObjectId,
+          channel: pref.channel as "EMAIL" | "LINE_MESSAGING" | "LINE_NOTIFY",
         },
-        update: {
-          enabled: pref.enabled,
-          updatedAt: new Date(),
+        {
+          $set: {
+            enabled: pref.enabled,
+            updatedAt: now,
+          },
+          $setOnInsert: {
+            residentId: residentObjectId,
+            channel: pref.channel as "EMAIL" | "LINE_MESSAGING" | "LINE_NOTIFY",
+            createdAt: now,
+          },
         },
-        create: {
-          residentId,
-          channel: pref.channel,
-          enabled: pref.enabled,
-        },
-      })
+        { upsert: true }
+      )
     }
 
-    revalidatePath("/me")
+    revalidatePath("/user/me")
 
     return {
       ok: true,
@@ -258,13 +290,17 @@ export async function updateNotificationSettings(formData: FormData): Promise<Ac
 // 取得住戶的通知設定
 export async function getNotificationSettings(residentId: string): Promise<ActionResult> {
   try {
-    const preferences = await prisma.residentPreference.findMany({
-      where: { residentId },
-    })
+    const db = await getDatabase()
+    const residentObjectId = new ObjectId(residentId)
 
-    const endpoints = await prisma.notificationEndpoint.findMany({
-      where: { residentId, active: true },
-    })
+    const [preferences, endpoints] = await Promise.all([
+      db.collection(Collections.RESIDENT_PREFERENCES)
+        .find({ residentId: residentObjectId })
+        .toArray(),
+      db.collection(Collections.NOTIFICATION_ENDPOINTS)
+        .find({ residentId: residentObjectId, active: true })
+        .toArray(),
+    ])
 
     return {
       ok: true,
@@ -280,3 +316,4 @@ export async function getNotificationSettings(residentId: string): Promise<Actio
     }
   }
 }
+

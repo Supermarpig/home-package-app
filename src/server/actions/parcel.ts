@@ -1,7 +1,9 @@
 "use server"
 
-import { prisma } from "@/lib/prisma"
+import { getDatabase, Collections } from "@/lib/mongodb"
+import { ObjectId } from "mongodb"
 import { ParcelIntakeSchema, SignParcelSchema, BatchSignSchema, ReturnRequestSchema, MarkReturnedSchema } from "@/schemas/parcel"
+import type { Parcel, ParcelEvent, Return } from "@/types/models"
 import { revalidatePath } from "next/cache"
 
 // 結果類型定義
@@ -28,37 +30,56 @@ export async function createParcelIntake(formData: FormData): Promise<ActionResu
     }
 
     const validatedData = ParcelIntakeSchema.parse(rawData)
+    const db = await getDatabase()
 
-    // 建立包裹
-    const parcel = await prisma.parcel.create({
-      data: {
-        unitId: validatedData.unitId,
-        quantity: validatedData.quantity,
-        carrier: validatedData.carrier,
-        trackingNumbers: validatedData.trackingNumbers || [],
-        recipientHint: validatedData.recipientHint,
-        notes: validatedData.notes,
-        status: "ARRIVED",
-      },
+    // 檢查 Unit 是否存在
+    const unitExists = await db.collection(Collections.UNITS).findOne({ 
+      _id: new ObjectId(validatedData.unitId) 
     })
+    if (!unitExists) {
+      return {
+        ok: false,
+        code: "NOT_FOUND",
+        message: "戶別不存在",
+      }
+    }
+
+    const now = new Date()
+    
+    // 建立包裹
+    const parcel: Parcel = {
+      unitId: new ObjectId(validatedData.unitId),
+      quantity: validatedData.quantity,
+      carrier: validatedData.carrier,
+      trackingNumbers: validatedData.trackingNumbers || [],
+      recipientHint: validatedData.recipientHint,
+      notes: validatedData.notes,
+      status: "ARRIVED",
+      arrivedAt: now,
+      createdAt: now,
+      updatedAt: now,
+    }
+
+    const parcelResult = await db.collection(Collections.PARCELS).insertOne(parcel)
 
     // 建立事件記錄
-    await prisma.parcelEvent.create({
-      data: {
-        parcelId: parcel.id,
-        type: "ARRIVED",
-        payload: {
-          quantity: validatedData.quantity,
-          carrier: validatedData.carrier,
-          trackingNumbers: validatedData.trackingNumbers,
-          recipientHint: validatedData.recipientHint,
-        },
+    const event: ParcelEvent = {
+      parcelId: parcelResult.insertedId,
+      type: "ARRIVED",
+      payload: {
+        quantity: validatedData.quantity,
+        carrier: validatedData.carrier,
+        trackingNumbers: validatedData.trackingNumbers,
+        recipientHint: validatedData.recipientHint,
       },
-    })
+      createdAt: now,
+    }
+
+    await db.collection(Collections.PARCEL_EVENTS).insertOne(event)
 
     // TODO: 排隊通知任務（非同步）
     if (validatedData.notifyNow) {
-      // await enqueueArrivalNotifications({ parcelId: parcel.id })
+      // await enqueueArrivalNotifications({ parcelId: parcelResult.insertedId })
     }
 
     revalidatePath("/today")
@@ -67,7 +88,7 @@ export async function createParcelIntake(formData: FormData): Promise<ActionResu
     return {
       ok: true,
       message: "包裹登錄成功",
-      data: { parcelId: parcel.id },
+      data: { parcelId: parcelResult.insertedId.toString() },
     }
   } catch (error) {
     console.error("包裹登錄失敗:", error)
@@ -90,32 +111,47 @@ export async function signParcel(formData: FormData): Promise<ActionResult> {
     }
 
     const validatedData = SignParcelSchema.parse(rawData)
+    const db = await getDatabase()
+
+    const parcelId = new ObjectId(validatedData.parcelId)
+    const now = new Date()
 
     // 更新包裹狀態
-    const parcel = await prisma.parcel.update({
-      where: { id: validatedData.parcelId },
-      data: {
-        status: "SIGNED",
-        updatedAt: new Date(),
-      },
-    })
+    const updateResult = await db.collection(Collections.PARCELS).updateOne(
+      { _id: parcelId },
+      { 
+        $set: { 
+          status: "SIGNED",
+          updatedAt: now,
+        } 
+      }
+    )
+
+    if (updateResult.matchedCount === 0) {
+      return {
+        ok: false,
+        code: "NOT_FOUND",
+        message: "包裹不存在",
+      }
+    }
 
     // 建立事件記錄
-    await prisma.parcelEvent.create({
-      data: {
-        parcelId: parcel.id,
-        type: "SIGNED",
-        payload: {
-          signer: validatedData.signer,
-          isProxy: validatedData.isProxy,
-          notes: validatedData.notes,
-          signedAt: new Date().toISOString(),
-        },
+    const event: ParcelEvent = {
+      parcelId,
+      type: "SIGNED",
+      payload: {
+        signer: validatedData.signer,
+        isProxy: validatedData.isProxy,
+        notes: validatedData.notes,
+        signedAt: now.toISOString(),
       },
-    })
+      createdAt: now,
+    }
+
+    await db.collection(Collections.PARCEL_EVENTS).insertOne(event)
 
     // TODO: 排隊簽收通知任務
-    // await enqueueSignNotification({ parcelId: parcel.id, signer: validatedData.signer })
+    // await enqueueSignNotification({ parcelId, signer: validatedData.signer })
 
     revalidatePath("/today")
     revalidatePath("/me")
@@ -123,7 +159,7 @@ export async function signParcel(formData: FormData): Promise<ActionResult> {
     return {
       ok: true,
       message: "包裹簽收成功",
-      data: { parcelId: parcel.id },
+      data: { parcelId: parcelId.toString() },
     }
   } catch (error) {
     console.error("包裹簽收失敗:", error)
@@ -146,45 +182,52 @@ export async function batchSignParcels(formData: FormData): Promise<ActionResult
     }
 
     const validatedData = BatchSignSchema.parse(rawData)
+    const db = await getDatabase()
+
+    const parcelObjectIds = validatedData.parcelIds.map(id => new ObjectId(id))
+    const now = new Date()
 
     // 批次更新包裹狀態
-    const updateResult = await prisma.parcel.updateMany({
-      where: {
-        id: { in: validatedData.parcelIds },
-        status: { in: ["ARRIVED", "NOTIFIED"] },
+    const updateResult = await db.collection(Collections.PARCELS).updateMany(
+      {
+        _id: { $in: parcelObjectIds },
+        status: { $in: ["ARRIVED", "NOTIFIED"] },
       },
-      data: {
-        status: "SIGNED",
-        updatedAt: new Date(),
-      },
-    })
+      {
+        $set: {
+          status: "SIGNED",
+          updatedAt: now,
+        },
+      }
+    )
 
     // 建立事件記錄
-    const events = validatedData.parcelIds.map(parcelId => ({
+    const events: ParcelEvent[] = parcelObjectIds.map(parcelId => ({
       parcelId,
       type: "SIGNED" as const,
       payload: {
         signer: validatedData.signer,
         isProxy: validatedData.isProxy,
         notes: validatedData.notes,
-        signedAt: new Date().toISOString(),
+        signedAt: now.toISOString(),
         batchSign: true,
       },
+      createdAt: now,
     }))
 
-    await prisma.parcelEvent.createMany({
-      data: events,
-    })
+    if (events.length > 0) {
+      await db.collection(Collections.PARCEL_EVENTS).insertMany(events)
+    }
 
     // TODO: 排隊批次簽收通知任務
-    // await enqueueBatchSignNotification({ parcelIds: validatedData.parcelIds, signer: validatedData.signer })
+    // await enqueueBatchSignNotification({ parcelIds: parcelObjectIds, signer: validatedData.signer })
 
     revalidatePath("/today")
 
     return {
       ok: true,
-      message: `成功簽收 ${updateResult.count} 個包裹`,
-      data: { signedCount: updateResult.count },
+      message: `成功簽收 ${updateResult.modifiedCount} 個包裹`,
+      data: { signedCount: updateResult.modifiedCount },
     }
   } catch (error) {
     console.error("批次簽收失敗:", error)
@@ -208,38 +251,49 @@ export async function createReturnRequest(formData: FormData): Promise<ActionRes
     }
 
     const validatedData = ReturnRequestSchema.parse(rawData)
+    const db = await getDatabase()
+
+    const parcelId = new ObjectId(validatedData.parcelId)
+    const now = new Date()
 
     // 建立退貨記錄
-    const returnRequest = await prisma.return.create({
-      data: {
-        parcelId: validatedData.parcelId,
-        reason: validatedData.customReason || validatedData.reason,
-        carrier: validatedData.carrier,
-        createdBy: "system", // TODO: 從 session 取得使用者 ID
-      },
-    })
+    const returnRequest: Return = {
+      parcelId,
+      reason: validatedData.customReason || validatedData.reason,
+      carrier: validatedData.carrier,
+      createdBy: "system", // TODO: 從 session 取得使用者 ID
+      createdAt: now,
+    }
+
+    const returnResult = await db.collection(Collections.RETURNS).insertOne(returnRequest)
 
     // 更新包裹狀態
-    await prisma.parcel.update({
-      where: { id: validatedData.parcelId },
-      data: { status: "RETURN_REQUESTED" },
-    })
+    await db.collection(Collections.PARCELS).updateOne(
+      { _id: parcelId },
+      { 
+        $set: { 
+          status: "RETURN_REQUESTED",
+          updatedAt: now,
+        } 
+      }
+    )
 
     // 建立事件記錄
-    await prisma.parcelEvent.create({
-      data: {
-        parcelId: validatedData.parcelId,
-        type: "RETURN_REQUESTED",
-        payload: {
-          returnId: returnRequest.id,
-          reason: returnRequest.reason,
-          carrier: returnRequest.carrier,
-        },
+    const event: ParcelEvent = {
+      parcelId,
+      type: "RETURN_REQUESTED",
+      payload: {
+        returnId: returnResult.insertedId.toString(),
+        reason: returnRequest.reason,
+        carrier: returnRequest.carrier,
       },
-    })
+      createdAt: now,
+    }
+
+    await db.collection(Collections.PARCEL_EVENTS).insertOne(event)
 
     // TODO: 排隊退貨通知任務
-    // await enqueueReturnNotification({ parcelId: validatedData.parcelId, returnId: returnRequest.id })
+    // await enqueueReturnNotification({ parcelId, returnId: returnResult.insertedId })
 
     revalidatePath("/returns")
     revalidatePath("/today")
@@ -247,7 +301,7 @@ export async function createReturnRequest(formData: FormData): Promise<ActionRes
     return {
       ok: true,
       message: "退貨申請成功",
-      data: { returnId: returnRequest.id },
+      data: { returnId: returnResult.insertedId.toString() },
     }
   } catch (error) {
     console.error("退貨申請失敗:", error)
@@ -269,35 +323,56 @@ export async function markReturned(formData: FormData): Promise<ActionResult> {
     }
 
     const validatedData = MarkReturnedSchema.parse(rawData)
+    const db = await getDatabase()
+
+    const returnId = new ObjectId(validatedData.returnId)
+    const now = new Date()
 
     // 更新退貨記錄
-    const returnRequest = await prisma.return.update({
-      where: { id: validatedData.returnId },
-      data: {
-        returnTracking: validatedData.returnTracking,
-        closedAt: new Date(),
-      },
-    })
-
-    // 更新包裹狀態
-    await prisma.parcel.update({
-      where: { id: returnRequest.parcelId },
-      data: { status: "RETURNED" },
-    })
-
-    // 建立事件記錄
-    await prisma.parcelEvent.create({
-      data: {
-        parcelId: returnRequest.parcelId,
-        type: "RETURNED",
-        payload: {
-          returnId: returnRequest.id,
+    const updateResult = await db.collection(Collections.RETURNS).findOneAndUpdate(
+      { _id: returnId },
+      {
+        $set: {
           returnTracking: validatedData.returnTracking,
-          notes: validatedData.notes,
-          returnedAt: new Date().toISOString(),
+          closedAt: now,
         },
       },
-    })
+      { returnDocument: "after" }
+    )
+
+    if (!updateResult) {
+      return {
+        ok: false,
+        code: "NOT_FOUND",
+        message: "退貨記錄不存在",
+      }
+    }
+
+    // 更新包裹狀態
+    await db.collection(Collections.PARCELS).updateOne(
+      { _id: updateResult.parcelId },
+      { 
+        $set: { 
+          status: "RETURNED",
+          updatedAt: now,
+        } 
+      }
+    )
+
+    // 建立事件記錄
+    const event: ParcelEvent = {
+      parcelId: updateResult.parcelId,
+      type: "RETURNED",
+      payload: {
+        returnId: returnId.toString(),
+        returnTracking: validatedData.returnTracking,
+        notes: validatedData.notes,
+        returnedAt: now.toISOString(),
+      },
+      createdAt: now,
+    }
+
+    await db.collection(Collections.PARCEL_EVENTS).insertOne(event)
 
     revalidatePath("/returns")
     revalidatePath("/today")
@@ -305,7 +380,7 @@ export async function markReturned(formData: FormData): Promise<ActionResult> {
     return {
       ok: true,
       message: "退貨完成",
-      data: { returnId: returnRequest.id },
+      data: { returnId: returnId.toString() },
     }
   } catch (error) {
     console.error("標記退貨完成失敗:", error)
@@ -316,3 +391,5 @@ export async function markReturned(formData: FormData): Promise<ActionResult> {
     }
   }
 }
+
+

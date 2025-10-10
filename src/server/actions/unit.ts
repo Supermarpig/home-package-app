@@ -1,9 +1,10 @@
 "use server"
 
-import { prisma } from "@/lib/prisma"
+import { getDatabase, Collections } from "@/lib/mongodb"
+import { ObjectId } from "mongodb"
 import { UnitSchema, ResidentSchema, ResidentSearchSchema } from "@/schemas/unit"
+import type { Unit, Resident } from "@/types/models"
 import { revalidatePath } from "next/cache"
-import type { Unit, Resident } from "@/generated/prisma"
 
 // 結果類型定義
 type ActionResult<T = unknown> = {
@@ -26,33 +27,53 @@ export async function upsertUnit(formData: FormData): Promise<ActionResult> {
     }
 
     const validatedData = UnitSchema.parse(rawData)
+    const db = await getDatabase()
 
     // 檢查戶別代碼是否已存在
-    const existingUnit = await prisma.unit.findUnique({
-      where: { unitCode: validatedData.unitCode },
+    const existingUnit = await db.collection(Collections.UNITS).findOne({
+      unitCode: validatedData.unitCode,
     })
 
-    let unit
+    const now = new Date()
+
     if (existingUnit) {
       // 更新現有戶別
-      unit = await prisma.unit.update({
-        where: { id: existingUnit.id },
-        data: validatedData,
-      })
+      await db.collection(Collections.UNITS).updateOne(
+        { _id: existingUnit._id },
+        {
+          $set: {
+            ...validatedData,
+            updatedAt: now,
+          },
+        }
+      )
+
+      revalidatePath("/admin")
+      revalidatePath("/carrier")
+
+      return {
+        ok: true,
+        message: "戶別更新成功",
+        data: { unitId: existingUnit._id.toString() },
+      }
     } else {
       // 建立新戶別
-      unit = await prisma.unit.create({
-        data: validatedData,
-      })
-    }
+      const unit: Unit = {
+        ...validatedData,
+        createdAt: now,
+        updatedAt: now,
+      }
 
-    revalidatePath("/admin")
-    revalidatePath("/carrier")
+      const result = await db.collection(Collections.UNITS).insertOne(unit)
 
-    return {
-      ok: true,
-      message: existingUnit ? "戶別更新成功" : "戶別建立成功",
-      data: { unitId: unit.id },
+      revalidatePath("/admin")
+      revalidatePath("/carrier")
+
+      return {
+        ok: true,
+        message: "戶別建立成功",
+        data: { unitId: result.insertedId.toString() },
+      }
     }
   } catch (error) {
     console.error("戶別操作失敗:", error)
@@ -78,37 +99,80 @@ export async function upsertResident(formData: FormData): Promise<ActionResult> 
     }
 
     const validatedData = ResidentSchema.parse(rawData)
+    const db = await getDatabase()
 
-    // 檢查是否已存在相同住戶（同戶別、同姓氏、同手機後四碼）
-    const existingResident = await prisma.resident.findFirst({
-      where: {
-        unitId: validatedData.unitId,
-        surname: validatedData.surname,
-        phoneLast4: validatedData.phoneLast4,
-      },
+    // 檢查 Unit 是否存在
+    const unitExists = await db.collection(Collections.UNITS).findOne({
+      _id: new ObjectId(validatedData.unitId),
     })
 
-    let resident
-    if (existingResident) {
-      // 更新現有住戶
-      resident = await prisma.resident.update({
-        where: { id: existingResident.id },
-        data: validatedData,
-      })
-    } else {
-      // 建立新住戶
-      resident = await prisma.resident.create({
-        data: validatedData,
-      })
+    if (!unitExists) {
+      return {
+        ok: false,
+        code: "NOT_FOUND",
+        message: "戶別不存在",
+      }
     }
 
-    revalidatePath("/admin")
-    revalidatePath("/carrier")
+    // 檢查是否已存在相同住戶（同戶別、同姓氏、同手機後四碼）
+    const existingResident = await db.collection(Collections.RESIDENTS).findOne({
+      unitId: new ObjectId(validatedData.unitId),
+      surname: validatedData.surname,
+      phoneLast4: validatedData.phoneLast4,
+    })
 
-    return {
-      ok: true,
-      message: existingResident ? "住戶更新成功" : "住戶建立成功",
-      data: { residentId: resident.id },
+    const now = new Date()
+
+    if (existingResident) {
+      // 更新現有住戶
+      await db.collection(Collections.RESIDENTS).updateOne(
+        { _id: existingResident._id },
+        {
+          $set: {
+            unitId: new ObjectId(validatedData.unitId),
+            displayName: validatedData.displayName,
+            surname: validatedData.surname,
+            phoneLast4: validatedData.phoneLast4,
+            email: validatedData.email,
+            lineUserId: validatedData.lineUserId,
+            isActive: validatedData.isActive,
+            updatedAt: now,
+          },
+        }
+      )
+
+      revalidatePath("/admin")
+      revalidatePath("/carrier")
+
+      return {
+        ok: true,
+        message: "住戶更新成功",
+        data: { residentId: existingResident._id.toString() },
+      }
+    } else {
+      // 建立新住戶
+      const resident: Resident = {
+        unitId: new ObjectId(validatedData.unitId),
+        displayName: validatedData.displayName,
+        surname: validatedData.surname,
+        phoneLast4: validatedData.phoneLast4,
+        email: validatedData.email,
+        lineUserId: validatedData.lineUserId,
+        isActive: validatedData.isActive,
+        createdAt: now,
+        updatedAt: now,
+      }
+
+      const result = await db.collection(Collections.RESIDENTS).insertOne(resident)
+
+      revalidatePath("/admin")
+      revalidatePath("/carrier")
+
+      return {
+        ok: true,
+        message: "住戶建立成功",
+        data: { residentId: result.insertedId.toString() },
+      }
     }
   } catch (error) {
     console.error("住戶操作失敗:", error)
@@ -129,38 +193,49 @@ export async function searchResidents(formData: FormData): Promise<ActionResult>
     }
 
     const validatedData = ResidentSearchSchema.parse(rawData)
+    const db = await getDatabase()
 
-    const whereClause: Record<string, unknown> = {
+    const filter: Record<string, unknown> = {
       isActive: true,
     }
 
     switch (validatedData.searchType) {
       case "surname":
-        whereClause.surname = { contains: validatedData.query, mode: "insensitive" }
+        filter.surname = { $regex: validatedData.query, $options: "i" }
         break
       case "phone":
-        whereClause.phoneLast4 = { contains: validatedData.query }
+        filter.phoneLast4 = { $regex: validatedData.query }
         break
       case "displayName":
-        whereClause.displayName = { contains: validatedData.query, mode: "insensitive" }
+        filter.displayName = { $regex: validatedData.query, $options: "i" }
         break
     }
 
-    const residents = await prisma.resident.findMany({
-      where: whereClause,
-      include: {
-        unit: true,
-      },
-      take: 20,
-      orderBy: {
-        surname: "asc",
-      },
-    })
+    // 查詢住戶
+    const residents = await db.collection(Collections.RESIDENTS)
+      .find(filter)
+      .limit(20)
+      .sort({ surname: 1 })
+      .toArray()
+
+    // 取得關聯的戶別資訊
+    const unitIds = residents.map(r => r.unitId)
+    const units = await db.collection(Collections.UNITS)
+      .find({ _id: { $in: unitIds } })
+      .toArray()
+
+    const unitMap = new Map(units.map(u => [u._id.toString(), u]))
+
+    // 組合結果
+    const residentsWithUnit = residents.map(r => ({
+      ...r,
+      unit: unitMap.get(r.unitId.toString()),
+    }))
 
     return {
       ok: true,
       message: "搜尋完成",
-      data: { residents },
+      data: { residents: residentsWithUnit },
     }
   } catch (error) {
     console.error("住戶搜尋失敗:", error)
@@ -173,41 +248,49 @@ export async function searchResidents(formData: FormData): Promise<ActionResult>
 }
 
 // 取得戶別清單
-export async function getUnits(): Promise<ActionResult<Unit[]>> {
+export async function getUnits(): Promise<ActionResult> {
   try {
-    const units = await prisma.unit.findMany({
-      where: { isActive: true },
-      include: {
-        residents: {
-          where: { isActive: true },
-          select: {
-            id: true,
-            displayName: true,
-            surname: true,
+    const db = await getDatabase()
+
+    // 取得所有活躍戶別
+    const units = await db.collection(Collections.UNITS)
+      .find({ isActive: true })
+      .sort({ unitCode: 1 })
+      .toArray()
+
+    // 取得每個戶別的住戶數量和今日包裹數量
+    const unitsWithCounts = await Promise.all(
+      units.map(async (unit) => {
+        // 活躍住戶數
+        const residentCount = await db.collection(Collections.RESIDENTS).countDocuments({
+          unitId: unit._id,
+          isActive: true,
+        })
+
+        // 今日未簽收包裹數
+        const todayStart = new Date()
+        todayStart.setHours(0, 0, 0, 0)
+
+        const parcelCount = await db.collection(Collections.PARCELS).countDocuments({
+          unitId: unit._id,
+          status: { $in: ["ARRIVED", "NOTIFIED"] },
+          arrivedAt: { $gte: todayStart },
+        })
+
+        return {
+          ...unit,
+          _count: {
+            residents: residentCount,
+            parcels: parcelCount,
           },
-        },
-        _count: {
-          select: {
-            parcels: {
-              where: {
-                status: { in: ["ARRIVED", "NOTIFIED"] },
-                arrivedAt: {
-                  gte: new Date(new Date().setHours(0, 0, 0, 0)),
-                },
-              },
-            },
-          },
-        },
-      },
-      orderBy: {
-        unitCode: "asc",
-      },
-    })
+        }
+      })
+    )
 
     return {
       ok: true,
       message: "戶別清單取得成功",
-      data: units,
+      data: unitsWithCounts,
     }
   } catch (error) {
     console.error("取得戶別清單失敗:", error)
@@ -220,17 +303,17 @@ export async function getUnits(): Promise<ActionResult<Unit[]>> {
 }
 
 // 取得住戶清單（依戶別）
-export async function getResidentsByUnit(unitId: string): Promise<ActionResult<Resident[]>> {
+export async function getResidentsByUnit(unitId: string): Promise<ActionResult> {
   try {
-    const residents = await prisma.resident.findMany({
-      where: {
-        unitId,
+    const db = await getDatabase()
+
+    const residents = await db.collection(Collections.RESIDENTS)
+      .find({
+        unitId: new ObjectId(unitId),
         isActive: true,
-      },
-      orderBy: {
-        surname: "asc",
-      },
-    })
+      })
+      .sort({ surname: 1 })
+      .toArray()
 
     return {
       ok: true,
@@ -246,3 +329,5 @@ export async function getResidentsByUnit(unitId: string): Promise<ActionResult<R
     }
   }
 }
+
+

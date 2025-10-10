@@ -1,7 +1,9 @@
 "use server"
 
-import { prisma } from "@/lib/prisma"
+import { getDatabase, Collections } from "@/lib/mongodb"
+import { ObjectId } from "mongodb"
 import { AnnouncementSchema, EditAnnouncementSchema } from "@/schemas/announcement"
+import type { Announcement } from "@/types/models"
 import { revalidatePath } from "next/cache"
 
 // 結果類型定義
@@ -22,15 +24,19 @@ export async function upsertAnnouncement(formData: FormData): Promise<ActionResu
     }
 
     const validatedData = AnnouncementSchema.parse(rawData)
+    const db = await getDatabase()
 
-    const announcement = await prisma.announcement.create({
-      data: {
-        content: validatedData.content,
-        pinned: validatedData.pinned,
-        createdBy: "system", // TODO: 從 session 取得使用者 ID
-        expiresAt: validatedData.expiresAt,
-      },
-    })
+    const now = new Date()
+
+    const announcement: Announcement = {
+      content: validatedData.content,
+      pinned: validatedData.pinned,
+      createdBy: "system", // TODO: 從 session 取得使用者 ID
+      createdAt: now,
+      expiresAt: validatedData.expiresAt,
+    }
+
+    const result = await db.collection(Collections.ANNOUNCEMENTS).insertOne(announcement)
 
     revalidatePath("/")
     revalidatePath("/admin")
@@ -38,7 +44,7 @@ export async function upsertAnnouncement(formData: FormData): Promise<ActionResu
     return {
       ok: true,
       message: "公告建立成功",
-      data: { announcementId: announcement.id },
+      data: { announcementId: result.insertedId.toString() },
     }
   } catch (error) {
     console.error("公告操作失敗:", error)
@@ -61,15 +67,26 @@ export async function editAnnouncement(formData: FormData): Promise<ActionResult
     }
 
     const validatedData = EditAnnouncementSchema.parse(rawData)
+    const db = await getDatabase()
 
-    const announcement = await prisma.announcement.update({
-      where: { id: validatedData.id },
-      data: {
-        content: validatedData.content,
-        pinned: validatedData.pinned,
-        expiresAt: validatedData.expiresAt,
-      },
-    })
+    const result = await db.collection(Collections.ANNOUNCEMENTS).updateOne(
+      { _id: new ObjectId(validatedData.id) },
+      {
+        $set: {
+          content: validatedData.content,
+          pinned: validatedData.pinned,
+          expiresAt: validatedData.expiresAt,
+        },
+      }
+    )
+
+    if (result.matchedCount === 0) {
+      return {
+        ok: false,
+        code: "NOT_FOUND",
+        message: "公告不存在",
+      }
+    }
 
     revalidatePath("/")
     revalidatePath("/admin")
@@ -77,7 +94,7 @@ export async function editAnnouncement(formData: FormData): Promise<ActionResult
     return {
       ok: true,
       message: "公告更新成功",
-      data: { announcementId: announcement.id },
+      data: { announcementId: validatedData.id },
     }
   } catch (error) {
     console.error("公告編輯失敗:", error)
@@ -102,9 +119,19 @@ export async function deleteAnnouncement(formData: FormData): Promise<ActionResu
       }
     }
 
-    await prisma.announcement.delete({
-      where: { id: announcementId },
+    const db = await getDatabase()
+
+    const result = await db.collection(Collections.ANNOUNCEMENTS).deleteOne({
+      _id: new ObjectId(announcementId),
     })
+
+    if (result.deletedCount === 0) {
+      return {
+        ok: false,
+        code: "NOT_FOUND",
+        message: "公告不存在",
+      }
+    }
 
     revalidatePath("/")
     revalidatePath("/admin")
@@ -126,20 +153,19 @@ export async function deleteAnnouncement(formData: FormData): Promise<ActionResu
 // 取得公告清單
 export async function getAnnouncements(): Promise<ActionResult> {
   try {
+    const db = await getDatabase()
     const now = new Date()
-    
-    const announcements = await prisma.announcement.findMany({
-      where: {
-        OR: [
+
+    const announcements = await db.collection(Collections.ANNOUNCEMENTS)
+      .find({
+        $or: [
+          { expiresAt: { $exists: false } },
           { expiresAt: null },
-          { expiresAt: { gt: now } },
+          { expiresAt: { $gt: now } },
         ],
-      },
-      orderBy: [
-        { pinned: "desc" },
-        { createdAt: "desc" },
-      ],
-    })
+      })
+      .sort({ pinned: -1, createdAt: -1 })
+      .toArray()
 
     return {
       ok: true,
@@ -159,21 +185,21 @@ export async function getAnnouncements(): Promise<ActionResult> {
 // 取得置頂公告
 export async function getPinnedAnnouncements(): Promise<ActionResult> {
   try {
+    const db = await getDatabase()
     const now = new Date()
-    
-    const announcements = await prisma.announcement.findMany({
-      where: {
+
+    const announcements = await db.collection(Collections.ANNOUNCEMENTS)
+      .find({
         pinned: true,
-        OR: [
+        $or: [
+          { expiresAt: { $exists: false } },
           { expiresAt: null },
-          { expiresAt: { gt: now } },
+          { expiresAt: { $gt: now } },
         ],
-      },
-      orderBy: {
-        createdAt: "desc",
-      },
-      take: 3,
-    })
+      })
+      .sort({ createdAt: -1 })
+      .limit(3)
+      .toArray()
 
     return {
       ok: true,
@@ -189,3 +215,4 @@ export async function getPinnedAnnouncements(): Promise<ActionResult> {
     }
   }
 }
+

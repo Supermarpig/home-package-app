@@ -1,5 +1,5 @@
 import { create } from 'zustand'
-import type { Parcel, Unit, Resident } from '@/generated/prisma'
+import type { Parcel, Unit, Resident } from '@/types/models'
 
 // 包裹狀態介面
 interface ParcelState {
